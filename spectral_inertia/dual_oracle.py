@@ -269,11 +269,12 @@ def verify_congruence_pldl_cert(
 # ==============================================================================
 # UNTRUSTED BUNCH-KAUFMAN PRODUCER OVER Q(i) (PRODUCES BOTH P M P* = L D L* AND C M C* = D)
 # ==============================================================================
-def produce_pldl_certificate(M: CMat) -> dict[str, Any]:
+def produce_pldl_certificate(M: CMat, *, native: bool = False) -> dict[str, Any]:
     """
     Exact Q(i) Bunch-Kaufman-style symmetric/Hermitian block LDL* factorization.
     Handles arbitrary indefinite Hermitian matrices including zero diagonals via 1x1 & 2x2 pivots.
     Produces a self-contained JSON-serializable certificate dict {M, P, L, D, claim}.
+    Internal callers can keep arbitrarily large rational entries with native=True.
     """
     require_cert(is_hermitian(M), "MATRIX_NOT_HERMITIAN", "producer requires Hermitian M")
     n = len(M)
@@ -366,10 +367,10 @@ def produce_pldl_certificate(M: CMat) -> dict[str, Any]:
 
     inertia = _check_block_diagonal_hermitian_and_inertia(D)
     return {
-        "M": matrix_to_json(M),
+        "M": M if native else matrix_to_json(M),
         "P": perm,
-        "L": matrix_to_json(L),
-        "D": matrix_to_json(D),
+        "L": L if native else matrix_to_json(L),
+        "D": D if native else matrix_to_json(D),
         "claim": [inertia[0], inertia[1], inertia[2]],
     }
 
@@ -547,12 +548,8 @@ def _sturm_exact_inertia_from_charpoly(coeffs: list[Fraction]) -> tuple[int, int
     return (n_pos, n_neg, n_zero)
 
 
-def oracle_faddeev_descartes_sturm(M_raw: Any, *, max_dim: int = MAX_MATRIX_DIM) -> dict[str, Any]:
-    """
-    Zero-shared-code independent exact Q(i) Hermitian inertia oracle.
-    Computes exact characteristic polynomial via Faddeev-LeVerrier, verifies Cayley-Hamilton,
-    and cross-checks exact inertia via BOTH Descartes' rule of signs AND exact Sturm sequences!
-    """
+def characteristic_polynomial(M_raw: Any, *, max_dim: int = MAX_MATRIX_DIM) -> tuple[Fraction, ...]:
+    """Monic det(tI-M) in descending order, with an exact Cayley-Hamilton check."""
     # Independent parsing directly to raw (Fraction, Fraction) tuples
     if not isinstance(M_raw, (list, tuple)) or len(M_raw) == 0:
         raise CertError("ORACLE2_EMPTY_MATRIX", "matrix must be non-empty")
@@ -611,6 +608,18 @@ def oracle_faddeev_descartes_sturm(M_raw: Any, *, max_dim: int = MAX_MATRIX_DIM)
             re_val = B[i][j][0] + (cn if i == j else Fraction(0))
             im_val = B[i][j][1]
             require_cert(re_val == 0 and im_val == 0, "ORACLE2_CAYLEY_HAMILTON_FAIL", "B_n + c_n I != 0")
+
+    return tuple(coeffs)
+
+
+def oracle_faddeev_descartes_sturm(M_raw: Any, *, max_dim: int = MAX_MATRIX_DIM) -> dict[str, Any]:
+    """
+    Zero-shared-code independent exact Q(i) Hermitian inertia oracle.
+    Computes exact characteristic polynomial via Faddeev-LeVerrier, verifies Cayley-Hamilton,
+    and cross-checks exact inertia via BOTH Descartes' rule of signs AND exact Sturm sequences!
+    """
+    coeffs = list(characteristic_polynomial(M_raw, max_dim=max_dim))
+    n = len(coeffs) - 1
 
     # Method 2A: Exact Descartes' rule of signs (exact since Hermitian => all roots real)
     d_coeffs = coeffs[:]
