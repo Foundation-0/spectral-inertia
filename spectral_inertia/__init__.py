@@ -34,6 +34,7 @@ from .exact_qi import (
     cayley_unitary,
 )
 from .dual_oracle import (
+    characteristic_polynomial,
     verify_congruence_c_cert,
     verify_congruence_pldl_cert,
     produce_pldl_certificate,
@@ -70,7 +71,20 @@ from .box_certifier import (
     certify_hermitian_box,
 )
 
+from .hermite import IntervalCount, SpectralCertificate, spectral_certificate
+from .schur_box import SchurCertificate, schur_certificate
+from .records import box_record, spectrum_record, verify_record
+
 __all__ = [
+    "characteristic_polynomial",
+    "IntervalCount",
+    "SpectralCertificate",
+    "spectral_certificate",
+    "SchurCertificate",
+    "schur_certificate",
+    "box_record",
+    "spectrum_record",
+    "verify_record",
     "CertError",
     "Qi",
     "ZERO",

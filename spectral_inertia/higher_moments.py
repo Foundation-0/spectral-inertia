@@ -341,75 +341,25 @@ def find_noise_quartic_witness(
     x0_hints: Sequence[Fraction] | None = None,
     denom_limit: int = 10000,
 ) -> dict[str, Any]:
-    """
-    Untrusted witness proposer for Theorem A3: searches for a clean rational x0 > 0
-    maximizing the exact certified bound (every candidate is strictly certified by TCB!).
+    """Maximize the certified quartic at fixed noise, using exact moments.
+
+    Write U = sum t(t+tau)^2 and V = sum t^2(t+tau)^2 over the spectrum.
+    The derivative of (L(x) U - V)/M(x) has sign V - x U. If U <= 0
+    the clipped bound is identically zero. Keep the old hint interface.
     """
     b_i = parse_strict_int(b, min_value=0)
     tau_f = parse_strict_fraction(tau)
     require_cert(tau_f >= 0, "INVALID_TAU", "tau must be >= 0")
-
-    S1f = float(moments[1])
-    S2f = float(moments[2])
-    S3f = float(moments[3])
-    S4f = float(moments[4])
-    tf = float(tau_f)
-
-    def eval_float(x0_v: float) -> float:
-        if x0_v <= 0.0:
-            return -1e30
-        dl = 3.0 * x0_v + tf
-        L = 2.0 * x0_v * (2.0 * x0_v + tf) / dl
-        M = (x0_v * x0_v * (x0_v + tf) ** 3) / dl
-        if M <= 0.0:
-            return -1e30
-        num = (L * tf * tf) * S1f + (2.0 * L * tf - tf * tf) * S2f + (L - 2.0 * tf) * S3f - S4f
-        return num / M - b_i
-
-    # Scale estimate from S4/S3 or sqrt(S2)
-    scale = 1.0
-    if S3f > 0.0 and S4f > 0.0:
-        scale = S4f / S3f
-    elif S2f > 0.0:
-        scale = math.sqrt(S2f)
-    if scale <= 1e-12:
-        scale = 1.0
-
-    # Coarse log grid + golden-section refinement around best point
-    best_x = scale
-    best_val = eval_float(best_x)
-    for k in range(-60, 61):
-        cand = scale * (1.06 ** k)
-        v = eval_float(cand)
-        if v > best_val:
-            best_val = v
-            best_x = cand
-
-    # Local golden-section refinement
-    lo = best_x * 0.7
-    hi = best_x * 1.4
-    phi_g = (math.sqrt(5.0) - 1.0) / 2.0
-    for _ in range(45):
-        m1 = hi - phi_g * (hi - lo)
-        m2 = lo + phi_g * (hi - lo)
-        if eval_float(m1) > eval_float(m2):
-            hi = m2
-        else:
-            lo = m1
-    refined_x = 0.5 * (lo + hi)
-
-    # Convert top candidates to exact Fractions with bounded denominator and certify via TCB!
-    cand_fracs: list[Fraction] = []
-    if moments[3] > 0 and moments[4] > 0:
-        cand_fracs.append(moments[4] / moments[3])  # exact optimum when tau == 0!
-    for xf in (best_x, refined_x):
-        if xf > 0.0 and math.isfinite(xf):
-            f_cand = Fraction(xf).limit_denominator(denom_limit)
-            if f_cand > 0:
-                cand_fracs.append(f_cand)
-            f_fine = Fraction(xf).limit_denominator(denom_limit * 100)
-            if f_fine > 0:
-                cand_fracs.append(f_fine)
+    parse_strict_int(denom_limit, min_value=1)
+    require_cert(all(k in moments for k in range(1, 5)),
+                 "MISSING_SPECTRAL_MOMENT", "four moments required")
+    s1, s2, s3, s4 = (parse_strict_fraction(moments[k]) for k in range(1, 5))
+    moments = dict(enumerate((s1, s2, s3, s4), 1))
+    u = s3 + 2 * tau_f * s2 + tau_f**2 * s1
+    v = s4 + 2 * tau_f * s3 + tau_f**2 * s2
+    require_cert(v >= 0 and (v > 0 or u == 0),
+                 "INFEASIBLE_MOMENTS", "invalid weighted second moment")
+    cand_fracs = [v / u] if u > 0 else []
     if x0_hints:
         for h in x0_hints:
             hf = parse_strict_fraction(h)
@@ -606,9 +556,10 @@ def find_weighted_quartic_witness(
                         g1_try = g1_peak * frac_g
                         # Optimize M(kappa) = (1 - u)^2 + (g1 + s u)^2 / (2 p u), u = kappa/(2p)
                         # Approximate optimum u* around sqrt(g1^2 / (2p + s^2))
-                        denom_u = float(2 * p_f + s_f * s_f)
-                        u_est = math.sqrt(float(g1_try * g1_try) / max(denom_u, 1e-12)) if g1_try > 0 else 1e-3
-                        u_q = Fraction(max(u_est, 1e-4)).limit_denominator(1000)
+                        rad = g1_try**2 / (2 * p_f + s_f**2)
+                        scale = 1 << 32
+                        root = math.isqrt(rad.numerator * scale**2 // rad.denominator)
+                        u_q = Fraction(max(1, root), scale)
                         kap_try = 2 * p_f * u_q
                         if kap_try > 0:
                             cert = certify_weighted_quartic_weyl(

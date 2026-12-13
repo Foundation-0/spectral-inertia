@@ -1,5 +1,7 @@
 # Spectral & Inertia Theorem Prover Branch (`SEAM-01` + `SEAM-04` + `SEAM-08`)
 
+See [exact interval, moment and Schur certificates](EXACT_SPECTRA.md) for the signed Sturm–Habicht algorithm, sharp counterexamples, and [standalone C checker](verifier/README.md).
+
 Standalone zero-dependency Python 3 (stdlib-only, pure `fractions.Fraction` + `math.isqrt`, zero floats in any TCB path, zero bare `assert`s, LF-only) library implementing three verified tracks:
 
 1. **Track A (`SEAM-01` — Complete `R_opt` + Higher-Moment Spectral Rank Breakthroughs):**

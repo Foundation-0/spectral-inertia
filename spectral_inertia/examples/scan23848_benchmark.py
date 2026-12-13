@@ -33,16 +33,20 @@ W2 = Fraction(3596, 10000) ** 2
 T_SCANS = 5
 
 
+def _shifted_trace_det(rho: Fraction, tau: Fraction) -> tuple[Fraction, Fraction]:
+    """Trace and determinant on the two signal coordinates of G - tau I."""
+    trG = W1 + W2
+    detG = W1 * W2 * (1 - rho * rho)
+    return trG - 2 * tau, detG - tau * trG + tau * tau
+
+
 def scan23848_exact_moments(rho: Fraction, tau: Fraction, *, T: int = T_SCANS) -> dict[int, Fraction]:
     """
     Exact rational spectral moments S_k = tr((G - tau I_T)^k) for k = 1..6,
     where G = w1 c1 c1^T + w2 c2 c2^T, ||c1||=||c2||=1, <c1,c2> = rho.
     Computed via exact 2x2 Newton power-sum recurrence (zero floats!).
     """
-    trG = W1 + W2
-    detG = W1 * W2 * (Fraction(1) - rho * rho)
-    trH2 = trG - 2 * tau
-    detH2 = detG - tau * trG + tau * tau
+    trH2, detH2 = _shifted_trace_det(rho, tau)
     p: list[Fraction] = [Fraction(2), trH2]
     for k in range(2, 7):
         p.append(trH2 * p[k - 1] - detH2 * p[k - 2])
@@ -72,14 +76,17 @@ def run_scan23848_benchmark() -> dict[str, Any]:
             S = scan23848_exact_moments(rho, tau)
             ropt = R_opt(W1 + W2, -Fraction(T_SCANS) * tau, S[2], 0)
             h4 = R_hankel4_exact(S[1], S[2], S[3], S[4], b=0)
-            # Estimate leading positive eigenvalue hint for exact rational A3 witness
-            trH2 = float(W1 + W2 - 2 * tau)
-            detH2 = float(W1 * W2 * (1 - rho * rho) - tau * (W1 + W2) + tau * tau)
-            disc = max(0.0, trH2 * trH2 - 4.0 * detH2)
-            l1 = 0.5 * (trH2 + math.sqrt(disc))
-            l2 = 0.5 * (trH2 - math.sqrt(disc))
-            hints = [Fraction(l1).limit_denominator(100000)] if l1 > 0 else []
-            a3 = find_noise_quartic_witness(S, b=0, tau=tau, x0_hints=hints, denom_limit=100000)
+            # The remaining T-2 eigenvalues are -tau <= 0. Classify the
+            # two signal coordinates exactly, including singular cases.
+            trH2, detH2 = _shifted_trace_det(rho, tau)
+            if detH2 < 0:
+                n_pos = 1
+            elif trH2 <= 0:
+                n_pos = 0
+            else:
+                n_pos = 2 if detH2 > 0 else 1
+
+            a3 = find_noise_quartic_witness(S, b=0, tau=tau)
 
             best_hm = max(h4["exact_bound"], a3["exact_bound"])
             ceil_ropt = math.ceil(ropt) if ropt > 0 else 0
@@ -89,7 +96,7 @@ def run_scan23848_benchmark() -> dict[str, Any]:
             mode_a_rows.append({
                 "rho": rho_s,
                 "tau": tau_s,
-                "true_n_pos_H": (1 if l1 > 1e-15 else 0) + (1 if l2 > 1e-15 else 0),
+                "true_n_pos_H": n_pos,
                 "R_opt_float": round(float(ropt), 6),
                 "R_opt_cert_rank": ceil_ropt,
                 "Hankel4_float": round(float(h4["exact_bound"]), 6),
