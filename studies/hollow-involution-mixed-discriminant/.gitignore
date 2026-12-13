@@ -1,0 +1,8 @@
+lean/.lake/
+__pycache__/
+*.pyc
+*.pyo
+*.o
+*.so
+hollow_mixed_disc_cert
+hollow_mixed_disc_cert_asan

@@ -1,0 +1,7 @@
+name = "hollow_mixed_disc"
+version = "0.1.0"
+defaultTargets = ["HollowMixedDisc"]
+
+[[lean_lib]]
+name = "HollowMixedDisc"
+roots = ["HollowMixedDisc.Basic"]
