@@ -1,0 +1,7 @@
+name = "curl_schur"
+version = "0.1.0"
+defaultTargets = ["CurlSchur"]
+
+[[lean_lib]]
+name = "CurlSchur"
+roots = ["CurlSchur.Basic"]
