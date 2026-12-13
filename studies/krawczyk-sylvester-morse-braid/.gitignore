@@ -1,0 +1,8 @@
+lean/.lake/
+__pycache__/
+*.pyc
+*.pyo
+*.o
+*.so
+krawczyk_sylvester_morse
+krawczyk_sylvester_morse_asan
