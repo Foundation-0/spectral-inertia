@@ -1,0 +1,6 @@
+name = "krawczyk_sylvester_morse"
+version = "0.1.0"
+defaultTargets = ["KrawczykSylvesterMorseCert"]
+
+[[lean_lib]]
+name = "KrawczykSylvesterMorseCert"
