@@ -1,0 +1,6 @@
+lean/.lake/
+python/__pycache__/
+*.pyc
+build/
+curl_schur_cert
+curl_schur_cert_*
